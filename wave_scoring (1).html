@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WAVE 採点ツール</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Yu Gothic UI', sans-serif; background: #f5f4f0; color: #1a1a18; min-height: 100vh; }
+
+  .page { max-width: 960px; margin: 0 auto; padding: 2rem 1rem; }
+
+  .header { background: #fff; border-radius: 14px; border: 0.5px solid #dddbd0; padding: 1.5rem 1.75rem; margin-bottom: 1.25rem; }
+  .header-top { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .wave-badge { background: #E6F1FB; color: #0C447C; font-size: 11px; font-weight: 600; padding: 3px 12px; border-radius: 20px; letter-spacing: 0.08em; flex-shrink: 0; }
+  .header h1 { font-size: 22px; font-weight: 600; color: #1a1a18; }
+
+  .team-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 0.5px solid #e8e6df; }
+  .team-label { font-size: 12px; font-weight: 600; color: #888780; white-space: nowrap; }
+  .team-input { flex: 1; max-width: 360px; height: 36px; font-size: 14px; font-weight: 600; padding: 0 12px; border: 0.5px solid #c8c6bc; border-radius: 8px; background: #fff; color: #1a1a18; font-family: inherit; }
+  .team-input:focus { outline: none; box-shadow: 0 0 0 2px #B5D4F4; border-color: #378ADD; }
+  .team-input::placeholder { font-weight: 400; color: #bbb; }
+
+  .header-desc { font-size: 13px; color: #888780; margin-top: 10px; }
+
+  .card { background: #fff; border-radius: 14px; border: 0.5px solid #dddbd0; margin-bottom: 1.25rem; overflow: hidden; }
+
+  .add-bar { display: flex; gap: 8px; padding: 1rem 1.25rem; border-bottom: 0.5px solid #e8e6df; flex-wrap: wrap; }
+  .add-bar input, .add-bar select { height: 36px; font-size: 13px; padding: 0 10px; border: 0.5px solid #c8c6bc; border-radius: 8px; background: #fff; color: #1a1a18; font-family: inherit; }
+  .add-bar input:focus, .add-bar select:focus { outline: none; box-shadow: 0 0 0 2px #B5D4F4; border-color: #378ADD; }
+  #inp-dept { width: 160px; }
+  #inp-name { width: 140px; }
+  #inp-type { width: 180px; }
+  .btn-add { height: 36px; padding: 0 18px; font-size: 13px; font-weight: 600; background: #185FA5; border: none; border-radius: 8px; color: #fff; cursor: pointer; white-space: nowrap; font-family: inherit; }
+  .btn-add:hover { background: #0C447C; }
+
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; min-width: 680px; }
+  th { font-size: 11px; font-weight: 600; color: #888780; text-align: left; padding: 9px 12px; border-bottom: 0.5px solid #e8e6df; background: #faf9f6; letter-spacing: 0.03em; white-space: nowrap; }
+  td { padding: 10px 12px; border-bottom: 0.5px solid #e8e6df; font-size: 13px; vertical-align: middle; color: #1a1a18; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #faf9f6; }
+
+  .dept-tag { display: inline-block; font-size: 11px; padding: 2px 9px; border-radius: 20px; font-weight: 600; white-space: nowrap; }
+  .dept-innov { background: #E6F1FB; color: #0C447C; }
+  .dept-other { background: #F1EFE8; color: #444441; }
+
+  .attend-btn { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%; border: 0.5px solid #c8c6bc; cursor: pointer; font-size: 15px; font-weight: 600; transition: all 0.15s; background: #fff; user-select: none; }
+  .attend-btn:hover { border-color: #888780; }
+  .attend-btn.present { background: #EAF3DE; color: #3B6D11; border-color: #97C459; }
+  .attend-btn.absent { background: #FCEBEB; color: #A32D2D; border-color: #F09595; }
+  .attend-btn.unset { color: #aaa; }
+
+  .score-row { display: flex; align-items: center; gap: 5px; }
+  .score-input { width: 60px; height: 32px; text-align: center; font-size: 13px; border: 0.5px solid #c8c6bc; border-radius: 8px; background: #fff; color: #1a1a18; font-family: inherit; }
+  .score-input:focus { outline: none; box-shadow: 0 0 0 2px #B5D4F4; border-color: #378ADD; }
+  .score-input:disabled { opacity: 0.35; cursor: not-allowed; background: #f5f4f0; }
+  .slash { font-size: 13px; color: #aaa; }
+
+  .norm-cell { display: flex; flex-direction: column; gap: 2px; }
+  .norm-val { font-size: 14px; font-weight: 600; }
+  .norm-val.innov { color: #185FA5; }
+  .norm-val.other { color: #444441; }
+  .norm-sub { font-size: 11px; color: #888780; }
+
+  .btn-del { width: 26px; height: 26px; border-radius: 50%; border: none; background: transparent; color: #aaa; cursor: pointer; font-size: 18px; line-height: 1; display: flex; align-items: center; justify-content: center; transition: all 0.15s; }
+  .btn-del:hover { background: #FCEBEB; color: #A32D2D; }
+
+  .result-section { background: #faf9f6; padding: 1.25rem 1.5rem; border-top: 0.5px solid #e8e6df; }
+  .result-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 1rem; }
+  .stat-card { background: #fff; border-radius: 10px; padding: 12px 16px; border: 0.5px solid #dddbd0; }
+  .stat-label { font-size: 11px; color: #888780; margin-bottom: 5px; font-weight: 500; }
+  .stat-value { font-size: 24px; font-weight: 600; color: #1a1a18; }
+  .stat-value.blue { color: #185FA5; }
+  .stat-sub { font-size: 11px; color: #aaa; margin-top: 3px; }
+
+  .ratio-wrap { margin-bottom: 10px; }
+  .ratio-bar { height: 8px; border-radius: 4px; background: #e8e6df; overflow: hidden; margin-bottom: 5px; }
+  .ratio-fill { height: 100%; background: #378ADD; transition: width 0.4s ease; border-radius: 4px; }
+  .ratio-labels { display: flex; justify-content: space-between; font-size: 11px; color: #888780; }
+
+  .breakdown { font-size: 12px; color: #888780; line-height: 2; margin-bottom: 1rem; }
+  .breakdown strong { color: #1a1a18; font-weight: 600; }
+
+  .export-row { display: flex; justify-content: flex-end; padding-top: 12px; border-top: 0.5px solid #e8e6df; }
+  .btn-export { display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 20px; font-size: 13px; font-weight: 600; background: #fff; border: 1px solid #3B6D11; border-radius: 8px; color: #3B6D11; cursor: pointer; font-family: inherit; transition: all 0.15s; }
+  .btn-export:hover { background: #EAF3DE; }
+
+  .empty-row td { text-align: center; color: #aaa; font-size: 13px; padding: 2rem; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="header">
+    <div class="header-top">
+      <span class="wave-badge">WAVE</span>
+      <h1>採点ツール</h1>
+    </div>
+    <div class="team-row">
+      <span class="team-label">チーム名</span>
+      <input id="inp-team" class="team-input" type="text" placeholder="チーム名を入力してください" />
+    </div>
+    <p class="header-desc">審査員を追加し、出欠と点数を入力してください。イノベーション推進部の票は2倍の重みで集計されます。</p>
+  </div>
+
+  <div class="card">
+    <div class="add-bar">
+      <input id="inp-dept" type="text" placeholder="部署名" />
+      <input id="inp-name" type="text" placeholder="氏名" />
+      <select id="inp-type">
+        <option value="innov">イノベーション推進部</option>
+        <option value="other">他部署</option>
+      </select>
+      <button class="btn-add" onclick="addJudge()">＋ 審査員を追加</button>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>部署名</th>
+            <th>氏名</th>
+            <th>区分</th>
+            <th>出欠</th>
+            <th>得点 / 満点</th>
+            <th>100点換算</th>
+            <th>重み後</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="judge-tbody"></tbody>
+      </table>
+    </div>
+
+    <div class="result-section">
+      <div class="result-grid">
+        <div class="stat-card">
+          <div class="stat-label">出席審査員</div>
+          <div class="stat-value" id="res-present">0</div>
+          <div class="stat-sub" id="res-present-sub">人</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">有効重み合計</div>
+          <div class="stat-value" id="res-weight">0</div>
+          <div class="stat-sub">イノベ×2 / 他×1</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">加重合計点</div>
+          <div class="stat-value blue" id="res-total">-</div>
+          <div class="stat-sub">換算点 × 重み の合算</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">最終スコア</div>
+          <div class="stat-value blue" id="res-final">-</div>
+          <div class="stat-sub">100点満点換算</div>
+        </div>
+      </div>
+
+      <div class="ratio-wrap">
+        <div class="ratio-bar"><div class="ratio-fill" id="ratio-fill" style="width:0%;"></div></div>
+        <div class="ratio-labels">
+          <span id="ratio-innov-label">イノベーション推進部</span>
+          <span id="ratio-other-label">他部署</span>
+        </div>
+      </div>
+
+      <div class="breakdown" id="breakdown">審査員を追加し、出欠と点数を入力すると集計されます。</div>
+
+      <div class="export-row">
+        <button class="btn-export" onclick="exportExcel()">
+          &#8595; Excelで出力
+        </button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+  let judges = [];
+  let nextId = 1;
+  let _innovW = 0, _otherW = 0, _weightedSum = 0, _scoredWeight = 0, _hasScore = false;
+
+  function addJudge() {
+    const dept = document.getElementById('inp-dept').value.trim();
+    const name = document.getElementById('inp-name').value.trim();
+    const type = document.getElementById('inp-type').value;
+    if (!dept && !name) { alert('部署名または氏名を入力してください'); return; }
+    judges.push({ id: nextId++, dept: dept || '未入力', name: name || '未入力', type, attend: null, score: '', maxScore: '' });
+    document.getElementById('inp-dept').value = '';
+    document.getElementById('inp-name').value = '';
+    render();
+  }
+
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' && ['inp-dept','inp-name','inp-type'].includes(e.target.id)) addJudge();
+  });
+
+  function deleteJudge(id) {
+    if (!confirm('この審査員を削除しますか？')) return;
+    judges = judges.filter(j => j.id !== id);
+    render();
+  }
+
+  function toggleAttend(id) {
+    const j = judges.find(j => j.id === id);
+    if (!j) return;
+    if (j.attend === null) j.attend = true;
+    else if (j.attend === true) j.attend = false;
+    else j.attend = null;
+    render();
+  }
+
+  function setScore(id, val) {
+    const j = judges.find(j => j.id === id);
+    if (j) { j.score = val; calcResults(); updateNormCell(j); }
+  }
+
+  function setMaxScore(id, val) {
+    const j = judges.find(j => j.id === id);
+    if (j) { j.maxScore = val; calcResults(); updateNormCell(j); }
+  }
+
+  function calcNorm(j) {
+    if (j.attend !== true) return null;
+    const s = parseFloat(j.score);
+    const m = parseFloat(j.maxScore);
+    if (isNaN(s) || isNaN(m) || m <= 0) return null;
+    return Math.min((s / m) * 100, 100);
+  }
+
+  function updateNormCell(j) {
+    const normCell = document.getElementById('norm-' + j.id);
+    const weightCell = document.getElementById('weight-' + j.id);
+    if (!normCell || !weightCell) return;
+    const norm = calcNorm(j);
+    const w = j.type === 'innov' ? 2 : 1;
+    if (norm !== null) {
+      normCell.innerHTML = `<span class="norm-val ${j.type}">${norm.toFixed(1)}<span style="font-size:11px;font-weight:400;"> /100</span></span>`;
+      weightCell.innerHTML = `<div class="norm-cell"><span class="norm-val ${j.type}">${(norm * w).toFixed(1)}</span><span class="norm-sub">×${w}倍</span></div>`;
+    } else {
+      normCell.innerHTML = `<span style="color:#aaa;font-size:12px;">${j.attend !== true ? '欠席' : '未入力'}</span>`;
+      weightCell.innerHTML = `<span style="color:#aaa;font-size:12px;">-</span>`;
+    }
+  }
+
+  function render() {
+    const tbody = document.getElementById('judge-tbody');
+    tbody.innerHTML = '';
+    if (judges.length === 0) {
+      tbody.innerHTML = '<tr class="empty-row"><td colspan="9">審査員がまだ追加されていません</td></tr>';
+      calcResults();
+      return;
+    }
+    judges.forEach((j, i) => {
+      const norm = calcNorm(j);
+      const weight = j.type === 'innov' ? 2 : 1;
+      const attendClass = j.attend === true ? 'present' : j.attend === false ? 'absent' : 'unset';
+      const attendLabel = j.attend === true ? '〇' : j.attend === false ? '×' : '－';
+      const inactive = j.attend !== true;
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td style="color:#aaa;font-size:12px;">${i + 1}</td>
+        <td>${j.dept}</td>
+        <td style="font-weight:600;">${j.name}</td>
+        <td><span class="dept-tag ${j.type === 'innov' ? 'dept-innov' : 'dept-other'}">${j.type === 'innov' ? '推進部' : '他部署'}</span></td>
+        <td><div class="attend-btn ${attendClass}" onclick="toggleAttend(${j.id})" title="クリックで出欠を切替">${attendLabel}</div></td>
+        <td>
+          <div class="score-row">
+            <input class="score-input" type="number" min="0" value="${j.score}" placeholder="得点" ${inactive ? 'disabled' : ''} oninput="setScore(${j.id}, this.value)" />
+            <span class="slash">/</span>
+            <input class="score-input" type="number" min="1" value="${j.maxScore}" placeholder="満点" ${inactive ? 'disabled' : ''} oninput="setMaxScore(${j.id}, this.value)" />
+          </div>
+        </td>
+        <td id="norm-${j.id}">
+          ${norm !== null ? `<span class="norm-val ${j.type}">${norm.toFixed(1)}<span style="font-size:11px;font-weight:400;"> /100</span></span>` : `<span style="color:#aaa;font-size:12px;">${inactive ? '欠席' : '未入力'}</span>`}
+        </td>
+        <td id="weight-${j.id}">
+          ${norm !== null ? `<div class="norm-cell"><span class="norm-val ${j.type}">${(norm * weight).toFixed(1)}</span><span class="norm-sub">×${weight}倍</span></div>` : `<span style="color:#aaa;font-size:12px;">-</span>`}
+        </td>
+        <td><button class="btn-del" onclick="deleteJudge(${j.id})" title="削除">×</button></td>
+      `;
+      tbody.appendChild(tr);
+    });
+    calcResults();
+  }
+
+  function calcResults() {
+    const present = judges.filter(j => j.attend === true);
+    document.getElementById('res-present').textContent = present.length;
+    document.getElementById('res-present-sub').textContent = `人 / 全${judges.length}人`;
+
+    _weightedSum = 0; let totalWeight = 0;
+    _innovW = 0; _otherW = 0;
+    let innovSum = 0, otherSum = 0;
+    _hasScore = false; _scoredWeight = 0;
+
+    present.forEach(j => {
+      const norm = calcNorm(j);
+      const w = j.type === 'innov' ? 2 : 1;
+      totalWeight += w;
+      if (j.type === 'innov') _innovW += w; else _otherW += w;
+      if (norm !== null) {
+        _weightedSum += norm * w;
+        _scoredWeight += w;
+        _hasScore = true;
+        if (j.type === 'innov') innovSum += norm * w;
+        else otherSum += norm * w;
+      }
+    });
+
+    document.getElementById('res-weight').textContent = totalWeight;
+    document.getElementById('ratio-fill').style.width = totalWeight > 0 ? Math.round(_innovW / totalWeight * 100) + '%' : '0%';
+    document.getElementById('ratio-innov-label').textContent = `イノベ推進部（重み合計 ${_innovW}）`;
+    document.getElementById('ratio-other-label').textContent = `他部署（重み合計 ${_otherW}）`;
+
+    if (_hasScore && _scoredWeight > 0) {
+      const final = _weightedSum / _scoredWeight;
+      document.getElementById('res-total').textContent = _weightedSum.toFixed(1);
+      document.getElementById('res-final').textContent = final.toFixed(2) + ' 点';
+      const innovJudges = present.filter(j => j.type === 'innov' && calcNorm(j) !== null);
+      const otherJudges = present.filter(j => j.type === 'other' && calcNorm(j) !== null);
+      let bd = '';
+      if (innovJudges.length > 0) bd += `<strong>イノベーション推進部</strong>（${innovJudges.length}名・重み×2）: 加重合計 ${innovSum.toFixed(1)}<br>`;
+      if (otherJudges.length > 0) bd += `<strong>他部署</strong>（${otherJudges.length}名・重み×1）: 加重合計 ${otherSum.toFixed(1)}<br>`;
+      bd += `最終スコア = ${_weightedSum.toFixed(1)} ÷ ${_scoredWeight}（有効重み合計）= <strong>${final.toFixed(2)} 点</strong>`;
+      document.getElementById('breakdown').innerHTML = bd;
+    } else {
+      document.getElementById('res-total').textContent = '-';
+      document.getElementById('res-final').textContent = '-';
+      document.getElementById('breakdown').textContent = '審査員を追加し、出欠と点数を入力すると集計されます。';
+    }
+  }
+
+  function exportExcel() {
+    const teamName = document.getElementById('inp-team').value.trim() || '（未入力）';
+    const now = new Date();
+    const dateStr = `${now.getFullYear()}/${now.getMonth()+1}/${now.getDate()} ${now.getHours()}:${String(now.getMinutes()).padStart(2,'0')}`;
+    const present = judges.filter(j => j.attend === true);
+    const finalScore = _hasScore && _scoredWeight > 0 ? parseFloat((_weightedSum / _scoredWeight).toFixed(2)) : null;
+
+    const wb = XLSX.utils.book_new();
+
+    // ---- Sheet 1: 審査員明細 ----
+    const rows = [
+      ['WAVE ビジネスコンテスト 採点結果'],
+      [`チーム名: ${teamName}`],
+      [`出力日時: ${dateStr}`],
+      [],
+      ['#', '部署名', '氏名', '区分', '出欠', '得点', '満点', '100点換算', '重み', '重み後スコア']
+    ];
+
+    judges.forEach((j, i) => {
+      const norm = calcNorm(j);
+      const w = j.type === 'innov' ? 2 : 1;
+      rows.push([
+        i + 1,
+        j.dept,
+        j.name,
+        j.type === 'innov' ? 'イノベーション推進部' : '他部署',
+        j.attend === true ? '〇' : j.attend === false ? '×' : '未設定',
+        (j.attend === true && j.score !== '') ? parseFloat(j.score) : '',
+        (j.attend === true && j.maxScore !== '') ? parseFloat(j.maxScore) : '',
+        norm !== null ? parseFloat(norm.toFixed(2)) : '',
+        j.attend === true ? w : '',
+        norm !== null ? parseFloat((norm * w).toFixed(2)) : ''
+      ]);
+    });
+
+    rows.push([]);
+    rows.push(['【集計】']);
+    rows.push(['出席審査員数', present.length + '名']);
+    rows.push(['イノベーション推進部 有効重み合計', _innovW]);
+    rows.push(['他部署 有効重み合計', _otherW]);
+    rows.push(['加重合計点', _hasScore ? parseFloat(_weightedSum.toFixed(2)) : '-']);
+    rows.push(['有効重み合計（採点済）', _scoredWeight]);
+    rows.push(['最終スコア（100点満点）', finalScore !== null ? finalScore : '採点データなし']);
+
+    const ws1 = XLSX.utils.aoa_to_sheet(rows);
+    ws1['!cols'] = [{wch:4},{wch:22},{wch:14},{wch:24},{wch:6},{wch:8},{wch:8},{wch:12},{wch:6},{wch:14}];
+    XLSX.utils.book_append_sheet(wb, ws1, '採点明細');
+
+    // ---- Sheet 2: サマリー ----
+    const summary = [
+      ['WAVE 採点サマリー'],
+      [],
+      ['チーム名', teamName],
+      ['出力日時', dateStr],
+      [],
+      ['項目', '値'],
+      ['審査員総数', judges.length],
+      ['出席審査員数', present.length],
+      ['欠席審査員数', judges.filter(j => j.attend === false).length],
+      ['イノベーション推進部 有効重み合計', _innovW],
+      ['他部署 有効重み合計', _otherW],
+      ['加重合計点', _hasScore ? parseFloat(_weightedSum.toFixed(2)) : '-'],
+      ['有効重み合計（採点済）', _scoredWeight],
+      ['最終スコア（100点満点）', finalScore !== null ? finalScore : '採点データなし'],
+    ];
+    const ws2 = XLSX.utils.aoa_to_sheet(summary);
+    ws2['!cols'] = [{wch:32},{wch:20}];
+    XLSX.utils.book_append_sheet(wb, ws2, 'サマリー');
+
+    const safeTeam = teamName.replace(/[\\/:*?"<>|]/g, '_');
+    XLSX.writeFile(wb, `WAVE採点_${safeTeam}.xlsx`);
+  }
+
+  render();
+</script>
+</body>
+</html>
